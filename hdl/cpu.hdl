@@ -1,0 +1,55 @@
+CHIP CPU {
+
+    IN  inM[16],         // M value input  (M = contents of RAM[A])
+        instruction[16], // Instruction for execution
+        reset;           // Signals whether to re-start the current
+                         // program (reset==1) or continue executing
+                         // the current program (reset==0).
+
+    OUT outM[16],        // M value output
+        writeM,          // Write to M? 
+        addressM[15],    // Address in data memory (of M)
+        pc[15];          // address of next instruction
+
+    PARTS:
+    Mux16(a=instruction, b=aluout, sel=instruction[15], out=Ain);
+    Not(in=instruction[15], out=isAins);
+    Or(a=isAins, b=instruction[5], out=loadA);
+	  ARegister(in=Ain, load=loadA, out=Aregout, out[0..14]=addressM);
+    Mux16(
+        a=Aregout,
+        b=inM,
+        sel=instruction[12],
+        out=aluin
+    );
+    And(a=instruction[15], b=instruction[4], out=loadD);
+    DRegister(
+        in=aluout,
+        load=loadD,
+        out=dregout
+    );
+    ALU(
+        x=dregout,
+        y=aluin,
+        zx=instruction[11],
+        nx=instruction[10],
+        zy=instruction[9],
+        ny=instruction[8],
+        f=instruction[7],
+        no=instruction[6],
+        out=aluout,
+        out=outM,
+        zr=zr,
+        ng=ng
+    );
+    And(a=instruction[3], b=instruction[15], out=writeM);
+    Or(a=ng, b=zr, out=ngorzr);
+    Not(in=ngorzr, out=ps);
+    And(a=ps, b=instruction[0], out=jmpps);
+    And(a=zr, b=instruction[1], out=jmpzr);
+    And(a=ng, b=instruction[2], out=jmpng);
+    Or(a=jmpps, b=jmpzr, out=jmptmp);
+    Or(a=jmptmp, b=jmpng, out=jmp);
+    And(a=jmp, b=instruction[15], out=loadPC);
+    PC(in=Aregout, load=loadPC, inc=true, reset=reset, out[0..14]=pc);
+}
