@@ -22,7 +22,7 @@ func _main(args []string) error {
 		return errors.New("Usage: hackasm <file>")
 	}
 
-	fileName := os.Args[1]
+	fileName := args[1]
 	file, err := os.Open(fileName)
 	if err != nil {
 		return errors.New("failed to open file")
