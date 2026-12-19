@@ -34,12 +34,14 @@ type Instruction struct {
 }
 
 type Parser struct {
-	scanner *bufio.Scanner
+	scanner  *bufio.Scanner
+	symTable SymTable
 }
 
-func NewParser(r io.Reader) Parser {
+func NewParser(r io.Reader, symTable SymTable) Parser {
 	return Parser{
-		scanner: bufio.NewScanner(r),
+		scanner:  bufio.NewScanner(r),
+		symTable: symTable,
 	}
 }
 
@@ -71,7 +73,7 @@ func (p *Parser) parseLine(line string) (Instruction, error) {
 
 func (p *Parser) parseAInstruction(line string) (Instruction, error) {
 	if after, found := strings.CutPrefix(line, aInstructionPrefix); found {
-		if c, ok := parseConstant(after); ok {
+		if c, ok := p.resolveSymbol(after); ok {
 			return Instruction{
 				_type:  aInstruction,
 				symbol: c,
@@ -84,7 +86,7 @@ func (p *Parser) parseAInstruction(line string) (Instruction, error) {
 func (p *Parser) parseLInstruction(line string) (Instruction, error) {
 	if after, found := strings.CutPrefix(line, lInstructionPrefix); found {
 		if after, found = strings.CutSuffix(after, lInstructionSuffix); found {
-			if c, ok := parseConstant(after); ok {
+			if c, ok := p.resolveSymbol(after); ok {
 				return Instruction{
 					_type:  lInstruction,
 					symbol: c,
@@ -118,6 +120,16 @@ func (p *Parser) parseCInstruction(line string) (Instruction, error) {
 		comp:  comp,
 		jump:  jump,
 	}, nil
+}
+
+func (p *Parser) resolveSymbol(value string) (uint16, bool) {
+	if c, ok := parseConstant(value); ok {
+		return c, true
+	}
+	if ok := validateSymbol(value); !ok {
+		return 0, false
+	}
+	return p.symTable.ResolveAddress(value), true
 }
 
 func parseConstant(value string) (uint16, bool) {

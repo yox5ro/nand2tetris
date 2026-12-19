@@ -37,8 +37,17 @@ func _main(args []string) error {
 	return assemble(file, outFile)
 }
 
-func assemble(r io.Reader, w io.Writer) error {
-	parser := NewParser(r)
+func assemble(r io.ReadSeeker, w io.Writer) error {
+	symTable := NewSymTable()
+	if err := Resolve(r, symTable); err != nil {
+		return err
+	}
+
+	if _, err := r.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+
+	parser := NewParser(r, symTable)
 	writer := bufio.NewWriter(w)
 
 	for {
@@ -48,11 +57,13 @@ func assemble(r io.Reader, w io.Writer) error {
 		} else if err != nil {
 			return err
 		}
-		bin := buildBinary(inst)
-		fmt.Fprintf(writer, "%016b\n", bin)
+		if inst._type != lInstruction {
+			bin := buildBinary(inst)
+			fmt.Fprintf(writer, "%016b\n", bin)
+		}
 	}
 	writer.Flush()
-	
+
 	return nil
 }
 
